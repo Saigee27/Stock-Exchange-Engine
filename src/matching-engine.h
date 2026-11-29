@@ -67,6 +67,12 @@ class MatchingEngine
 
         order.id=nextOrderId++;
 
+        if(order.type == OrderType::MARKET)
+        {
+            executeMarketOrder(order);
+            return {OrderStatus::ACCEPTED,order.id};
+        }
+
         if(order.side == Orderside::BUY)
         {
             book.addBuyOrders(order);
@@ -92,6 +98,54 @@ class MatchingEngine
 
            return buy.front().price >= sell.front().price;
         }
+
+
+void executeMarketOrder(Order& order)
+{
+    std::vector<Order>& opposite = (order.side==Orderside::BUY) ? book.sellOrders(order.ticker) : book.buyOrders(order.ticker);
+
+    while(order.quantity > 0 && !opposite.empty())
+    {
+        Order& resting = opposite.front();
+
+        if(resting.quantity <= 0)
+        {
+            opposite.erase(opposite.begin());
+            continue;
+        }
+
+        Trade trade;
+
+        trade.ticker = order.ticker;
+
+        if(order.side == Orderside::BUY)
+        {
+            trade.buyOrderId = order.id;
+            trade.sellOrderId = resting.id;
+        }
+        else
+        {
+            trade.buyOrderId = resting.id;
+            trade.sellOrderId = order.id;
+        }
+
+        trade.price = resting.price;
+        trade.quantity = std::min(resting.quantity,order.quantity);
+        order.quantity -= trade.quantity;
+        resting.quantity -= trade.quantity;
+
+        trade.timestamp = std::chrono::system_clock::now();
+
+        tradeHistory.push_back(trade);
+
+        if(resting.quantity==0)
+        {
+            opposite.erase(opposite.begin());
+        }
+    }
+}
+
+    
 
     Trade ExecuteTrade(const std::string& ticker)
     {
@@ -144,9 +198,9 @@ class MatchingEngine
     }
 
     const std::vector<Trade>& trades() const
-{
-    return tradeHistory;
-}
+    {
+        return tradeHistory;
+    }
 
     double getLastTradedPrice(const std::string& ticker) const
     {

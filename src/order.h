@@ -28,7 +28,15 @@ class Order
     std::chrono::system_clock::time_point timestamp;
     bool isValid()
     {
-        return !ticker.empty() && price > 0 && quantity > 0;
+        if(ticker.empty() || quantity<=0)
+        {
+            return false;
+        }
+        if(type == OrderType::LIMIT && price<=0)
+        {
+            return false;
+        }
+        return true;
     }
     OrderType type = OrderType::LIMIT;
 };

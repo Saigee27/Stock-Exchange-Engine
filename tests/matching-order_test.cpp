@@ -51,10 +51,25 @@ void testMarketOrderCreation(){
 }
 
 
+void testMarketOrderValidation()
+{
+    Order order = makeOrder(
+        "TATA",
+        Orderside::BUY,
+        0,
+        10,
+        OrderType::MARKET
+    );
+
+    check(order.isValid(), "Market order valid without price");
+}
+
+
 int main()
 {
 
     testMarketOrderCreation();
+    testMarketOrderValidation();
 
     // TEST 1: Partial fill
     {
@@ -415,6 +430,67 @@ int main()
 
         check(allValid, "Generated orders are valid");
     }
+
+
+
+    // TEST 23: Market BUY consumes cheapest SELL order
+{
+    OrderBook book;
+    MatchingEngine engine(book);
+
+    engine.processOrder(
+        makeOrder("TATA", Orderside::SELL, 105, 5)
+    );
+
+    engine.processOrder(
+        makeOrder("TATA", Orderside::SELL, 100, 5)
+    );
+
+    engine.processOrder(
+        makeOrder("TATA", Orderside::BUY, 0, 7, OrderType::MARKET)
+    );
+
+    check(
+        engine.trades().size() == 2 &&
+        engine.trades()[0].price == 100 &&
+        engine.trades()[0].quantity == 5 &&
+        engine.trades()[1].price == 105 &&
+        engine.trades()[1].quantity == 2 &&
+        book.askcount("TATA") == 1 &&
+        book.sellOrders("TATA")[0].quantity == 3,
+        "Market BUY consumes cheapest SELL orders first"
+    );
+}
+
+
+    // TEST 24: Market SELL consumes highest BUY orders first
+{
+    OrderBook book;
+    MatchingEngine engine(book);
+
+    engine.processOrder(
+        makeOrder("TATA", Orderside::BUY, 95, 5)
+    );
+
+    engine.processOrder(
+        makeOrder("TATA", Orderside::BUY, 100, 5)
+    );
+
+    engine.processOrder(
+        makeOrder("TATA", Orderside::SELL, 0, 7, OrderType::MARKET)
+    );
+
+    check(
+        engine.trades().size() == 2 &&
+        engine.trades()[0].price == 100 &&
+        engine.trades()[0].quantity == 5 &&
+        engine.trades()[1].price == 95 &&
+        engine.trades()[1].quantity == 2 &&
+        book.bidcount("TATA") == 1 &&
+        book.buyOrders("TATA")[0].quantity == 3,
+        "Market SELL consumes highest BUY orders first"
+    );
+}
 
 
     // TEST SUMMARY
