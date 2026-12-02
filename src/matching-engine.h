@@ -65,7 +65,7 @@ class MatchingEngine
             return {OrderStatus::REJECTED_INVALID,0};
         }
 
-        order.id=nextOrderId++;
+        order.id = nextOrderId++;
 
         if(order.type == OrderType::MARKET)
         {
@@ -77,11 +77,16 @@ class MatchingEngine
         {
             book.addBuyOrders(order);
         }
-        if(order.side == Orderside::SELL)
+        else if(order.side == Orderside::SELL)
         {
             book.addSellOrders(order);
         }
         matchOrders(order.ticker);
+
+        if(order.timeInForce == TimeInForce::IOC)
+        {
+            book.cancelOrder(order.id);
+        }
 
         return {OrderStatus::ACCEPTED,order.id};
     }

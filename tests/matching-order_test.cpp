@@ -28,7 +28,14 @@ void check(bool condition, const std::string& name)
 }
 
 // Helper function to create orders
-Order makeOrder(string ticker, Orderside side, double price, int quantity, OrderType type = OrderType::LIMIT)
+Order makeOrder(
+    string ticker,
+    Orderside side,
+    double price,
+    int quantity,
+    OrderType type = OrderType::LIMIT,
+    TimeInForce tif = TimeInForce::GTC
+)
 {
     Order order;
     order.ticker = ticker;
@@ -36,6 +43,8 @@ Order makeOrder(string ticker, Orderside side, double price, int quantity, Order
     order.side = side;
     order.price = price;
     order.type = type;
+    order.timeInForce = tif;
+
     return order;
 }
 
@@ -65,11 +74,15 @@ void testMarketOrderValidation()
 }
 
 
+
 int main()
 {
 
     testMarketOrderCreation();
     testMarketOrderValidation();
+
+
+    
 
     // TEST 1: Partial fill
     {
@@ -491,6 +504,79 @@ int main()
         "Market SELL consumes highest BUY orders first"
     );
 }
+
+    // TEST 27: IOC partially fills and cancels remainder
+{
+    OrderBook book;
+    MatchingEngine engine(book);
+
+    engine.processOrder(
+        makeOrder("TATA", Orderside::SELL, 100, 6)
+    );
+
+    engine.processOrder(
+        makeOrder(
+            "TATA", Orderside::BUY, 100, 10,
+            OrderType::LIMIT, TimeInForce::IOC
+        )
+    );
+
+    check(
+        engine.trades().size() == 1 &&
+        engine.trades()[0].quantity == 6 &&
+        book.bidcount("TATA") == 0 &&
+        book.askcount("TATA") == 0,
+        "IOC partially fills and cancels unfilled quantity"
+    );
+}
+
+
+    // TEST 28: IOC fully executes
+{
+    OrderBook book;
+    MatchingEngine engine(book);
+
+    engine.processOrder(
+        makeOrder("TATA", Orderside::SELL, 100, 10)
+    );
+
+    engine.processOrder(
+        makeOrder(
+            "TATA", Orderside::BUY, 100, 10,
+            OrderType::LIMIT, TimeInForce::IOC
+        )
+    );
+
+    check(
+        engine.trades().size() == 1 &&
+        engine.trades()[0].quantity == 10 &&
+        book.bidcount("TATA") == 0 &&
+        book.askcount("TATA") == 0,
+        "IOC fully executes without leaving resting orders"
+    );
+}
+
+
+    // TEST 29: IOC cancels when no liquidity exists
+{
+    OrderBook book;
+    MatchingEngine engine(book);
+
+    engine.processOrder(
+        makeOrder(
+            "TATA", Orderside::BUY, 100, 10,
+            OrderType::LIMIT, TimeInForce::IOC
+        )
+    );
+
+    check(
+        engine.trades().empty() &&
+        book.bidcount("TATA") == 0 &&
+        book.askcount("TATA") == 0,
+        "IOC cancels entirely when no liquidity exists"
+    );
+}
+
 
 
     // TEST SUMMARY

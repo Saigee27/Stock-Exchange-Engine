@@ -10,6 +10,11 @@ enum class OrderType {
 };
 
 
+enum class TimeInForce{
+    GTC,
+    IOC
+};
+
 
 enum class Orderside
 {
@@ -24,8 +29,9 @@ class Order
     Orderside side;
     double price;
     int quantity;
-    int sequence;
+    int sequence = 0;
     std::chrono::system_clock::time_point timestamp;
+    TimeInForce timeInForce = TimeInForce::GTC;
     bool isValid()
     {
         if(ticker.empty() || quantity<=0)
