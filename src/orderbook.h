@@ -8,6 +8,7 @@
 #include <unordered_map>
 #include <string>
 
+
 struct TickerBook
 {
     std::vector<Order> BuyOrders;

@@ -152,7 +152,7 @@ void executeMarketOrder(Order& order)
 
     
 
-    Trade ExecuteTrade(const std::string& ticker)
+Trade ExecuteTrade(const std::string& ticker)
     {
         std::vector<Order>& buys = book.buyOrders(ticker);
         std::vector<Order>& sells = book.sellOrders(ticker);
@@ -175,6 +175,7 @@ void executeMarketOrder(Order& order)
 
         return trade;
     }
+
 
     void removeFilledOrders(const std::string& ticker)
     {
