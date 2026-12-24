@@ -94,7 +94,7 @@ int main()
 
         check(book.bidcount("TATA") == 1 &&
               book.askcount("TATA") == 0 &&
-              book.buyOrders("TATA")[0].quantity == 6,
+              book.buyOrders("TATA").begin()->second.front().quantity == 6,
               "Partial fill: BUY 10, SELL 4");
     }
 
@@ -470,7 +470,7 @@ int main()
         engine.trades()[1].price == 105 &&
         engine.trades()[1].quantity == 2 &&
         book.askcount("TATA") == 1 &&
-        book.sellOrders("TATA")[0].quantity == 3,
+        book.sellOrders("TATA").begin()->second.front().quantity == 3,
         "Market BUY consumes cheapest SELL orders first"
     );
 }
@@ -500,7 +500,7 @@ int main()
         engine.trades()[1].price == 95 &&
         engine.trades()[1].quantity == 2 &&
         book.bidcount("TATA") == 1 &&
-        book.buyOrders("TATA")[0].quantity == 3,
+        book.buyOrders("TATA").begin()->second.front().quantity == 3,
         "Market SELL consumes highest BUY orders first"
     );
 }
@@ -576,6 +576,114 @@ int main()
         "IOC cancels entirely when no liquidity exists"
     );
 }
+
+
+    // TEST 30: Cancel middle order in a FIFO queue
+    {
+        OrderBook book;
+        MatchingEngine engine(book);
+
+        OrderResult first = engine.processOrder(
+            makeOrder("TATA", Orderside::BUY, 100, 5)
+        );
+
+        OrderResult second = engine.processOrder(
+            makeOrder("TATA", Orderside::BUY, 100, 5)
+        );
+
+        OrderResult third = engine.processOrder(
+            makeOrder("TATA", Orderside::BUY, 100, 5)
+        );
+
+        engine.cancelOrder(second.orderId);
+
+        auto& queue = book.buyOrders("TATA").begin()->second;
+
+        check(
+            queue.size() == 2 &&
+            queue.front().id == first.orderId &&
+            queue.back().id == third.orderId,
+            "Cancel middle order while preserving FIFO"
+        );
+    }
+
+
+    // TEST 31: Remove empty BUY price level
+    {
+        OrderBook book;
+        MatchingEngine engine(book);
+
+        engine.processOrder(
+            makeOrder("TATA", Orderside::BUY, 100, 5)
+        );
+
+        OrderResult best = engine.processOrder(
+            makeOrder("TATA", Orderside::BUY, 110, 5)
+        );
+
+        engine.cancelOrder(best.orderId);
+
+        check(
+            book.buyOrders("TATA").size() == 1 &&
+            book.getBestBid("TATA") == 100 &&
+            book.bidcount("TATA") == 1,
+            "Remove empty BUY price level after cancellation"
+        );
+    }
+
+
+    // TEST 32: Remove empty SELL price level
+    {
+        OrderBook book;
+        MatchingEngine engine(book);
+
+        OrderResult first = engine.processOrder(
+            makeOrder("TATA", Orderside::SELL, 100, 5)
+        );
+
+        engine.processOrder(
+            makeOrder("TATA", Orderside::SELL, 105, 5)
+        );
+
+        engine.cancelOrder(first.orderId);
+
+        check(
+            book.sellOrders("TATA").size() == 1 &&
+            book.getBestAsk("TATA") == 105 &&
+            book.askcount("TATA") == 1,
+            "Remove empty SELL price level after cancellation"
+        );
+    }
+
+
+    // TEST 33: Order counts across multiple price levels
+    {
+        OrderBook book;
+        MatchingEngine engine(book);
+
+        engine.processOrder(
+            makeOrder("TATA", Orderside::BUY, 100, 5)
+        );
+
+        engine.processOrder(
+            makeOrder("TATA", Orderside::BUY, 100, 5)
+        );
+
+        engine.processOrder(
+            makeOrder("TATA", Orderside::BUY, 110, 5)
+        );
+
+        engine.processOrder(
+            makeOrder("RELIANCE", Orderside::BUY, 200, 5)
+        );
+
+        check(
+            book.bidcount("TATA") == 3 &&
+            book.totalBidCount() == 4 &&
+            book.buyOrders("TATA").size() == 2,
+            "Order counts across multiple price levels"
+        );
+    }
 
 
 
