@@ -7,49 +7,59 @@
 #include <chrono>
 #include <unordered_map>
 #include <string>
+#include <functional>
+#include <map>
+#include <list>
+#include <iterator>
 
 
-struct TickerBook
-{
-    std::vector<Order> BuyOrders;
-    std::vector<Order> SellOrders;
-
-    int nextSequence = 1;
-};
 
 class OrderBook
 {
     private:
+    using OrderQueue = std::list<Order>;
+
+    using BuySide = std::map<double , OrderQueue, std::greater<double>>;
+
+    using SellSide = std::map<double, OrderQueue>;
+
+    struct TickerBook
+    {
+        BuySide BuyOrders;
+        SellSide SellOrders;
+        int nextSequence = 1;
+    };
+
+    struct OrderLocation
+    {
+        std::string ticker;
+        double price;
+        Orderside side;
+        OrderQueue::iterator position;
+    };
+
     std::unordered_map<std::string, TickerBook> books;
+    std::unordered_map<OrderId, OrderLocation> orderIndex;
 
     public:
-    std::vector<Order>& buyOrders(const std::string& tickers)
-    {
-        return books[tickers].BuyOrders;
-    }
-
-    std::vector<Order>& sellOrders(const std::string& tickers)
-    {
-        return books[tickers].SellOrders;
-    }
-
+    
     void addBuyOrders(Order order)
     {
         TickerBook& currentbook = books[order.ticker];
         order.sequence = currentbook.nextSequence++;
         order.timestamp = std::chrono::system_clock::now();
 
-        currentbook.BuyOrders.push_back(order);
+        auto& level = currentbook.BuyOrders[order.price];
+        level.push_back(order);
 
-        std::sort(currentbook.BuyOrders.begin(), currentbook.BuyOrders.end(), [](const Order& a, const Order& b)
-    {
-        if(a.price != b.price)
-        {
-            return a.price > b.price;
-        }
+        auto position = std::prev(level.end());
 
-        return a.sequence < b.sequence;
-    });
+        orderIndex.emplace(order.id, OrderLocation{
+            order.ticker,
+            order.price,
+            Orderside::BUY,
+            position
+        });
     }
 
 
@@ -59,18 +69,29 @@ class OrderBook
         order.sequence = currentbook.nextSequence++;
         order.timestamp = std::chrono::system_clock::now();
 
-        currentbook.SellOrders.push_back(order);
+        auto& level = currentbook.SellOrders[order.price];
+        level.push_back(order);
+        
+        auto position = std::prev(level.end());
 
-        std::sort(currentbook.SellOrders.begin(), currentbook.SellOrders.end(), [](const Order& a, const Order& b)
-    {
-        if(a.price != b.price)
-        {
-            return a.price < b.price;
-        }
-
-        return a.sequence < b.sequence;
-    });
+        orderIndex.emplace(order.id, OrderLocation{
+            order.ticker,
+            order.price,
+            Orderside::SELL,
+            position
+        });
     }
+
+    BuySide& buyOrders(const std::string& ticker)
+    {
+        return books[ticker].BuyOrders;
+    }
+
+    SellSide& sellOrders(const std::string& ticker)
+    {
+        return books[ticker].SellOrders;
+    }
+
 
 
     double getBestBid(const std::string& ticker) const
@@ -82,7 +103,7 @@ class OrderBook
             return 0;
         }
 
-        return it->second.BuyOrders.front().price;
+        return it->second.BuyOrders.begin()->first;
     }
 
     double getBestAsk(const std::string& ticker) const
@@ -93,7 +114,7 @@ class OrderBook
             return 0;
         }
 
-        return it->second.SellOrders.front().price;
+        return it->second.SellOrders.begin()->first;
     }
 
     double getSpread(const std::string& ticker) const
@@ -118,7 +139,14 @@ class OrderBook
             return 0;
         }
 
-        return static_cast<int>(it->second.BuyOrders.size());
+        int count = 0;
+
+        for(const auto& level : it->second.BuyOrders)
+        {
+            count += static_cast<int>(level.second.size());
+        }
+
+        return count;
     }
 
     int askcount(const std::string& ticker) const
@@ -130,7 +158,14 @@ class OrderBook
             return 0;
         }
 
-        return static_cast<int> (it->second.SellOrders.size());
+        int count = 0;
+
+        for(const auto& level : it->second.SellOrders)
+        {
+            count += static_cast<int>(level.second.size());
+        }
+
+        return count;
     }
 
     int totalBidCount() const
@@ -139,7 +174,10 @@ class OrderBook
 
         for(const auto& entry : books)
         {
-            count+=static_cast<int>(entry.second.BuyOrders.size());
+            for(const auto& level : entry.second.BuyOrders)
+            {
+                count+=static_cast<int>(level.second.size());
+            }
         }
 
         return count;
@@ -151,41 +189,48 @@ class OrderBook
 
         for(const auto& entry : books)
         {
-            count+=static_cast<int> (entry.second.SellOrders.size());
+            for(const auto& level : entry.second.SellOrders)
+            {
+                count+=static_cast<int>(level.second.size());
+            }
         }
         return count;
     }
 
     bool cancelOrder(OrderId id)
     {
-        for(auto& entry : books)
-        {
-            auto& buys = entry.second.BuyOrders;
+        auto it = orderIndex.find(id);
 
-            auto buy = std::find_if(buys.begin(), buys.end(), [id](const Order& order)
+        if(it==orderIndex.end())
         {
-            return order.id == id;
-        });
-
-        if(buy != buys.end())
-        {
-            buys.erase(buy);
-            return true;
+            return false;
         }
 
-            auto& sells = entry.second.SellOrders;
-            auto sell = std::find_if(sells.begin(), sells.end(), [id](const Order& order)
-        {
-            return order.id==id;
-        });
+        OrderLocation location = it->second;
 
-        if(sell != sells.end())
+        TickerBook& currentbook = books.at(location.ticker);
+
+        if(location.side==Orderside::BUY)
         {
-            sells.erase(sell);
-            return true;
+            auto level = currentbook.BuyOrders.find(location.price);
+            level->second.erase(location.position);
+            if(level->second.empty())
+            {
+                currentbook.BuyOrders.erase(level);
+            }
         }
+        else
+        {
+            auto level = currentbook.SellOrders.find(location.price);
+            level->second.erase(location.position);
+            if(level->second.empty())
+            {
+                currentbook.SellOrders.erase(level);
+            }
         }
-        return false;
+        orderIndex.erase(it);
+
+        return true;
     }
     
 };

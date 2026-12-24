@@ -93,59 +93,81 @@ class MatchingEngine
 
     bool canMatch(const std::string& ticker)
         {
-           std::vector<Order>& buy = book.buyOrders(ticker);
-           std::vector<Order>& sell = book.sellOrders(ticker);
+           auto& buy = book.buyOrders(ticker);
+           auto& sell = book.sellOrders(ticker);
 
            if(buy.empty() || sell.empty())
            {
             return false;
            }
 
-           return buy.front().price >= sell.front().price;
+           return buy.begin()->first >= sell.begin()->first;
         }
 
 
 void executeMarketOrder(Order& order)
 {
-    std::vector<Order>& opposite = (order.side==Orderside::BUY) ? book.sellOrders(order.ticker) : book.buyOrders(order.ticker);
-
-    while(order.quantity > 0 && !opposite.empty())
+    while(order.quantity>0)
     {
-        Order& resting = opposite.front();
-
-        if(resting.quantity <= 0)
+        if(order.side==Orderside::BUY)
         {
-            opposite.erase(opposite.begin());
-            continue;
-        }
+            auto& opposite = book.sellOrders(order.ticker);
 
-        Trade trade;
+            if(opposite.empty())
+            {
+                break;
+            }
 
-        trade.ticker = order.ticker;
+            Order& resting = opposite.begin()->second.front();
+            
+            Trade trade;
 
-        if(order.side == Orderside::BUY)
-        {
+            trade.ticker = order.ticker;
+            trade.price = resting.price;
             trade.buyOrderId = order.id;
             trade.sellOrderId = resting.id;
+            trade.quantity = std::min(resting.quantity, order.quantity);
+            trade.timestamp = std::chrono::system_clock::now();
+
+            order.quantity -= trade.quantity;
+            resting.quantity -= trade.quantity;
+
+            tradeHistory.push_back(trade);
+
+            if(resting.quantity==0)
+            {
+                book.cancelOrder(resting.id);
+            }
         }
         else
         {
+            auto& opposite = book.buyOrders(order.ticker);
+
+            if (opposite.empty())
+            {
+                break;
+            }
+
+            Order& resting = opposite.begin()->second.front();
+
+            Trade trade;
+
+            trade.ticker = order.ticker;
             trade.buyOrderId = resting.id;
             trade.sellOrderId = order.id;
-        }
+            trade.price = resting.price;
+            trade.quantity = std::min(resting.quantity, order.quantity);
+            trade.timestamp = std::chrono::system_clock::now();
 
-        trade.price = resting.price;
-        trade.quantity = std::min(resting.quantity,order.quantity);
-        order.quantity -= trade.quantity;
-        resting.quantity -= trade.quantity;
+            order.quantity -= trade.quantity;
+            resting.quantity -= trade.quantity;
 
-        trade.timestamp = std::chrono::system_clock::now();
+            tradeHistory.push_back(trade);
 
-        tradeHistory.push_back(trade);
-
-        if(resting.quantity==0)
-        {
-            opposite.erase(opposite.begin());
+            if(resting.quantity==0)
+            {
+                book.cancelOrder(resting.id);
+            }
         }
     }
 }
@@ -154,11 +176,14 @@ void executeMarketOrder(Order& order)
 
 Trade ExecuteTrade(const std::string& ticker)
     {
-        std::vector<Order>& buys = book.buyOrders(ticker);
-        std::vector<Order>& sells = book.sellOrders(ticker);
+        auto& buys = book.buyOrders(ticker);
+        auto& sells = book.sellOrders(ticker);
 
-        Order& buy = buys.front();
-        Order& sell = sells.front();
+        auto& buylevel = buys.begin()->second;
+        auto& selllevel = sells.begin()->second;
+
+        Order& buy = buylevel.front();
+        Order& sell = selllevel.front();
 
         Trade trade;
 
@@ -179,17 +204,26 @@ Trade ExecuteTrade(const std::string& ticker)
 
     void removeFilledOrders(const std::string& ticker)
     {
-        std::vector<Order>& buy = book.buyOrders(ticker);
-        std::vector<Order>& sell = book.sellOrders(ticker);
+        auto& buys = book.buyOrders(ticker);
+        auto& sells = book.sellOrders(ticker);
 
-        if(!buy.empty() && buy.front().quantity==0)
+        if(!buys.empty())
         {
-            buy.erase(buy.begin());
+            Order& buy = buys.begin()->second.front();
+
+            if(buy.quantity==0)
+            {
+                book.cancelOrder(buy.id);
+            }
         }
-
-        if(!sell.empty() && sell.front().quantity==0)
+        if(!sells.empty())
         {
-            sell.erase(sell.begin());
+            Order& sell = sells.begin()->second.front();
+
+            if(sell.quantity==0)
+            {
+                book.cancelOrder(sell.id);
+            }
         }
     }
 
