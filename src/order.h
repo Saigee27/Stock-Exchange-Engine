@@ -3,6 +3,7 @@
 #include <iostream>
 #include <chrono>
 using OrderId = unsigned long long; 
+using Price = long long; 
 
 enum class OrderType {
     LIMIT,
@@ -27,12 +28,12 @@ class Order
     OrderId id = 0;
     std::string ticker;
     Orderside side;
-    double price;
-    int quantity;
+    Price price = 0;
+    int quantity = 0;
     int sequence = 0;
     std::chrono::system_clock::time_point timestamp;
     TimeInForce timeInForce = TimeInForce::GTC;
-    bool isValid()
+    bool isValid() const
     {
         if(ticker.empty() || quantity<=0)
         {

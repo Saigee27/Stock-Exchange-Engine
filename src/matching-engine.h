@@ -37,17 +37,17 @@ class MatchingEngine
     public:
     MatchingEngine(OrderBook& book) : book(book) {}
 
-    double getBestBid(const std::string& ticker) const
+    Price getBestBid(const std::string& ticker) const
     {
         return book.getBestBid(ticker);
     }
 
-    double getBestAsk(const std::string& ticker) const
+    Price getBestAsk(const std::string& ticker) const
     {
         return book.getBestAsk(ticker);
     }
 
-    double getSpread(const std::string& ticker) const
+    Price getSpread(const std::string& ticker) const
     {
         return book.getSpread(ticker);
     }
@@ -242,7 +242,7 @@ Trade ExecuteTrade(const std::string& ticker)
         return tradeHistory;
     }
 
-    double getLastTradedPrice(const std::string& ticker) const
+    Price getLastTradedPrice(const std::string& ticker) const
     {
         for (auto it = tradeHistory.rbegin();
                 it != tradeHistory.rend();
@@ -265,7 +265,7 @@ Trade ExecuteTrade(const std::string& ticker)
             std::time_t time = std::chrono::system_clock::to_time_t(trade.timestamp);
             std::tm* localTime = std::localtime(&time);
             std::cout << trade.ticker
-                        << " | Rs." << trade.price
+                        << " | Rs." << std::fixed << std::setprecision(2)<< static_cast<double>(trade.price) / 100.0
                         << " | Qty: " << trade.quantity
                         << " | "
                         << std::put_time(localTime, "%d-%m-%Y %H:%M:%S")

@@ -19,9 +19,9 @@ class OrderBook
     private:
     using OrderQueue = std::list<Order>;
 
-    using BuySide = std::map<double , OrderQueue, std::greater<double>>;
+    using BuySide = std::map<Price , OrderQueue, std::greater<Price>>;
 
-    using SellSide = std::map<double, OrderQueue>;
+    using SellSide = std::map<Price, OrderQueue>;
 
     struct TickerBook
     {
@@ -33,7 +33,7 @@ class OrderBook
     struct OrderLocation
     {
         std::string ticker;
-        double price;
+        Price price;
         Orderside side;
         OrderQueue::iterator position;
     };
@@ -94,7 +94,7 @@ class OrderBook
 
 
 
-    double getBestBid(const std::string& ticker) const
+    Price getBestBid(const std::string& ticker) const
     {
         auto it = books.find(ticker);
 
@@ -106,7 +106,7 @@ class OrderBook
         return it->second.BuyOrders.begin()->first;
     }
 
-    double getBestAsk(const std::string& ticker) const
+    Price getBestAsk(const std::string& ticker) const
     {
         auto it = books.find(ticker);
         if(it==books.end() || it->second.SellOrders.empty())
@@ -117,10 +117,10 @@ class OrderBook
         return it->second.SellOrders.begin()->first;
     }
 
-    double getSpread(const std::string& ticker) const
+    Price getSpread(const std::string& ticker) const
     {
-        double bestBid = getBestBid(ticker);
-        double bestAsk = getBestAsk(ticker);
+        Price bestBid = getBestBid(ticker);
+        Price bestAsk = getBestAsk(ticker);
 
         if(bestAsk==0 || bestBid==0)
         {

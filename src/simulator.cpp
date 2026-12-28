@@ -16,7 +16,7 @@ Order Simulator::generateOrder()
     std::uniform_int_distribution<int> tickerdist(0, static_cast<int>(tickers.size())-1);
 
     std::uniform_int_distribution<int> sidedist(0,1);
-    std::uniform_int_distribution<int> pricedist(100,500);
+    std::uniform_int_distribution<Price> pricedist(10000,50000);
     std::uniform_int_distribution<int> quantitydist(1,100);
 
     order.ticker = tickers[tickerdist(rng)];

@@ -31,7 +31,7 @@ void check(bool condition, const std::string& name)
 Order makeOrder(
     string ticker,
     Orderside side,
-    double price,
+    Price price,
     int quantity,
     OrderType type = OrderType::LIMIT,
     TimeInForce tif = TimeInForce::GTC
@@ -41,7 +41,7 @@ Order makeOrder(
     order.ticker = ticker;
     order.quantity = quantity;
     order.side = side;
-    order.price = price;
+    order.price = price * 100;
     order.type = type;
     order.timeInForce = tif;
 
@@ -162,7 +162,7 @@ int main()
         engine.processOrder(makeOrder("TATA", Orderside::SELL, 100, 5));
 
         check(engine.trades().size() == 1 &&
-              engine.trades()[0].price == 110,
+              engine.trades()[0].price == 11000,
               "Trade executes at resting BUY price");
     }
 
@@ -175,7 +175,7 @@ int main()
         engine.processOrder(makeOrder("TATA", Orderside::BUY, 110, 5));
 
         check(engine.trades().size() == 1 &&
-              engine.trades()[0].price == 100,
+              engine.trades()[0].price == 10000,
               "Trade executes at resting SELL price");
     }
 
@@ -206,9 +206,9 @@ int main()
         engine.processOrder(makeOrder("TATA", Orderside::BUY, 110, 6));
 
         check(engine.trades().size() == 2 &&
-              engine.trades()[0].price == 100 &&
+              engine.trades()[0].price == 10000 &&
               engine.trades()[0].quantity == 3 &&
-              engine.trades()[1].price == 105 &&
+              engine.trades()[1].price == 10500 &&
               engine.trades()[1].quantity == 3 &&
               book.askcount("TATA") == 1,
               "Incoming BUY matches across multiple price levels");
@@ -282,7 +282,7 @@ int main()
         exchange.submitOrder(buy1);
         exchange.submitOrder(buy2);
 
-        check(exchange.getBestBid("TATA") == 110,
+        check(exchange.getBestBid("TATA") == 11000,
               "Best Bid");
     }
 
@@ -298,7 +298,7 @@ int main()
         exchange.submitOrder(sell1);
         exchange.submitOrder(sell2);
 
-        check(exchange.getBestAsk("TATA") == 115,
+        check(exchange.getBestAsk("TATA") == 11500,
               "Best Ask");
     }
 
@@ -314,7 +314,7 @@ int main()
         exchange.submitOrder(buy);
         exchange.submitOrder(sell);
 
-        check(exchange.getSpread("TATA") == 5,
+        check(exchange.getSpread("TATA") == 500,
               "Spread");
     }
 
@@ -330,8 +330,8 @@ int main()
         exchange.submitOrder(tata);
         exchange.submitOrder(reliance);
 
-        check(exchange.getBestBid("TATA") == 110 &&
-              exchange.getBestBid("RELIANCE") == 250,
+        check(exchange.getBestBid("TATA") == 11000 &&
+              exchange.getBestBid("RELIANCE") == 25000,
               "Ticker Isolation");
     }
 
@@ -359,8 +359,8 @@ int main()
         exchange.submitOrder(buy3);
         exchange.submitOrder(sell3);
 
-        check(exchange.getLastTradedPrice("TATA") == 105 &&
-              exchange.getLastTradedPrice("RELIANCE") == 250 &&
+        check(exchange.getLastTradedPrice("TATA") == 10500 &&
+              exchange.getLastTradedPrice("RELIANCE") == 25000 &&
               exchange.getLastTradedPrice("INFY") == 0,
               "Last Traded Price");
     }
@@ -465,9 +465,9 @@ int main()
 
     check(
         engine.trades().size() == 2 &&
-        engine.trades()[0].price == 100 &&
+        engine.trades()[0].price == 10000 &&
         engine.trades()[0].quantity == 5 &&
-        engine.trades()[1].price == 105 &&
+        engine.trades()[1].price == 10500 &&
         engine.trades()[1].quantity == 2 &&
         book.askcount("TATA") == 1 &&
         book.sellOrders("TATA").begin()->second.front().quantity == 3,
@@ -495,9 +495,9 @@ int main()
 
     check(
         engine.trades().size() == 2 &&
-        engine.trades()[0].price == 100 &&
+        engine.trades()[0].price == 10000 &&
         engine.trades()[0].quantity == 5 &&
-        engine.trades()[1].price == 95 &&
+        engine.trades()[1].price == 9500 &&
         engine.trades()[1].quantity == 2 &&
         book.bidcount("TATA") == 1 &&
         book.buyOrders("TATA").begin()->second.front().quantity == 3,
@@ -625,7 +625,7 @@ int main()
 
         check(
             book.buyOrders("TATA").size() == 1 &&
-            book.getBestBid("TATA") == 100 &&
+            book.getBestBid("TATA") == 10000 &&
             book.bidcount("TATA") == 1,
             "Remove empty BUY price level after cancellation"
         );
@@ -649,7 +649,7 @@ int main()
 
         check(
             book.sellOrders("TATA").size() == 1 &&
-            book.getBestAsk("TATA") == 105 &&
+            book.getBestAsk("TATA") == 10500 &&
             book.askcount("TATA") == 1,
             "Remove empty SELL price level after cancellation"
         );
