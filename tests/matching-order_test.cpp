@@ -686,6 +686,26 @@ int main()
     }
 
 
+{
+    OrderBook book;
+    MatchingEngine engine(book);
+
+    Order sell = makeOrder("TATA", Orderside::SELL, 100, 5);
+    sell.price = 10005;
+
+    Order buy = makeOrder("TATA", Orderside::BUY, 100, 5);
+    buy.price = 10005;
+
+    engine.processOrder(sell);
+    engine.processOrder(buy);
+
+    check(
+        engine.trades().size() == 1 &&
+        engine.trades()[0].price == 10005,
+        "Fractional price precision"
+    );
+}
+
 
     // TEST SUMMARY
     std::cout << "\n========== TEST SUMMARY ==========\n";
