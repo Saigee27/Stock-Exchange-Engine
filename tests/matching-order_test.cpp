@@ -706,6 +706,145 @@ int main()
     );
 }
 
+// Invalid side
+{
+    Order order = makeOrder("TATA", Orderside::BUY, 100, 5);
+    order.side = static_cast<Orderside>(99);
+
+    check(!order.isValid(), "Reject invalid order side");
+}
+
+// Invalid order type
+{
+    Order order = makeOrder("TATA", Orderside::BUY, 100, 5);
+    order.type = static_cast<OrderType>(99);
+
+    check(!order.isValid(), "Reject invalid order type");
+}
+
+// Invalid time in force
+{
+    Order order = makeOrder("TATA", Orderside::BUY, 100, 5);
+    order.timeInForce = static_cast<TimeInForce>(99);
+
+    check(!order.isValid(), "Reject invalid time in force");
+}
+
+{
+    OrderBook book;
+
+    Order first = makeOrder("TATA", Orderside::BUY, 100, 5);
+    first.id = 101;
+
+    Order second = makeOrder("TATA", Orderside::SELL, 105, 5);
+    second.id = 101;
+
+    bool firstInserted = book.addBuyOrders(first);
+    bool secondInserted = book.addSellOrders(second);
+
+    check(
+        firstInserted &&
+        !secondInserted &&
+        book.bidcount("TATA") == 1 &&
+        book.askcount("TATA") == 0,
+        "Reject duplicate order ID"
+    );
+}
+
+{
+    OrderBook book;
+
+    Order buy = makeOrder("TATA", Orderside::BUY, 100, 5);
+    buy.id = 101;
+
+    Order sell = makeOrder("TATA", Orderside::SELL, 105, 5);
+    sell.id = 102;
+
+    book.addBuyOrders(buy);
+    book.addSellOrders(sell);
+
+    check(
+        book.isConsistent(),
+        "OrderBook and OrderIndex remain consistent"
+    );
+}
+
+{
+    OrderBook book;
+
+    Order buy = makeOrder("TATA", Orderside::BUY, 100, 5);
+    buy.id = 201;
+
+    Order sell = makeOrder("TATA", Orderside::SELL, 105, 5);
+    sell.id = 202;
+
+    book.addBuyOrders(buy);
+    book.addSellOrders(sell);
+
+    book.cancelOrder(201);
+
+    check(
+        book.isConsistent(),
+        "OrderBook remains consistent after cancellation"
+    );
+}
+
+{
+    OrderBook book;
+    MatchingEngine engine(book);
+
+    Order sell = makeOrder("TATA", Orderside::SELL, 100, 5);
+    Order buy = makeOrder("TATA", Orderside::BUY, 100, 5);
+
+    engine.processOrder(sell);
+    engine.processOrder(buy);
+
+    check(
+        book.isConsistent() &&
+        book.totalBidCount() == 0 &&
+        book.totalAskCount() == 0,
+        "OrderBook remains consistent after complete execution"
+    );
+}
+
+{
+    OrderBook book;
+    MatchingEngine engine(book);
+
+    Order sell = makeOrder("TATA", Orderside::SELL, 100, 10);
+    Order buy = makeOrder("TATA", Orderside::BUY, 100, 4);
+
+    engine.processOrder(sell);
+    engine.processOrder(buy);
+
+    check(
+        book.isConsistent() &&
+        book.totalAskCount() == 1 &&
+        book.totalBidCount() == 0 &&
+        book.sellOrders("TATA").begin()->second.front().quantity == 6,
+        "OrderBook remains consistent after partial execution"
+    );
+}
+
+{
+    OrderBook book;
+    MatchingEngine engine(book);
+
+    Order sell = makeOrder("TATA", Orderside::SELL, 100, 5);
+    engine.processOrder(sell);
+
+    Order buy = makeOrder("TATA", Orderside::BUY, 100, 10);
+    buy.timeInForce = TimeInForce::IOC;
+
+    engine.processOrder(buy);
+
+    check(
+        book.isConsistent() &&
+        book.totalBidCount() == 0 &&
+        book.totalAskCount() == 0,
+        "OrderBook remains consistent after partial IOC execution"
+    );
+}
 
     // TEST SUMMARY
     std::cout << "\n========== TEST SUMMARY ==========\n";

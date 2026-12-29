@@ -42,9 +42,24 @@ class OrderBook
     std::unordered_map<OrderId, OrderLocation> orderIndex;
 
     public:
-    
-    void addBuyOrders(Order order)
+
+
+    bool containsOrder(OrderId id) const
     {
+        return orderIndex.find(id) != orderIndex.end();
+    }
+
+    bool isConsistent() const
+    {
+        
+    }
+    
+    bool addBuyOrders(Order order)
+    {
+        if(containsOrder(order.id))
+        {
+            return false;
+        }
         TickerBook& currentbook = books[order.ticker];
         order.sequence = currentbook.nextSequence++;
         order.timestamp = std::chrono::system_clock::now();
@@ -60,11 +75,17 @@ class OrderBook
             Orderside::BUY,
             position
         });
+        return true;
     }
 
 
-    void addSellOrders(Order order)
+    bool addSellOrders(Order order)
     {
+        if(containsOrder(order.id))
+        {
+            return false;
+        }
+
         TickerBook& currentbook = books[order.ticker];
         order.sequence = currentbook.nextSequence++;
         order.timestamp = std::chrono::system_clock::now();
@@ -80,6 +101,7 @@ class OrderBook
             Orderside::SELL,
             position
         });
+        return true;
     }
 
     BuySide& buyOrders(const std::string& ticker)

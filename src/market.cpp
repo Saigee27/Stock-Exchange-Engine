@@ -41,7 +41,7 @@ void Market::initialize()
         company[i].name = names[i];
         company[i].sector = sectors[i];
 
-        company[i].price = rand() % 401 + 100;
+        company[i].price = (rand() % 401 + 100) * 100;
         company[i].open = company[i].price;
         company[i].high = company[i].price;
         company[i].low = company[i].price;

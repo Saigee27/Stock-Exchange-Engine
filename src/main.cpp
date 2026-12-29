@@ -42,7 +42,9 @@ int main()
                 std::cout << "\nTicker: " << order.ticker
                   << " | Side: "
                   << (order.side == Orderside::BUY ? "BUY" : "SELL")
-                  << " | Price: Rs." << order.price
+                  << " | Price: Rs."
+                    << std::fixed << std::setprecision(2)
+                    << static_cast<double>(order.price) / 100.0
                   << " | Quantity: " << order.quantity
                   << "\n";
 

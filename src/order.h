@@ -39,7 +39,21 @@ class Order
         {
             return false;
         }
-        if(type == OrderType::LIMIT && price<=0)
+        if(side != Orderside::BUY && side != Orderside::SELL)
+        {
+            return false;
+        }
+
+        if(type != OrderType::LIMIT && type != OrderType::MARKET)
+        {
+            return false;
+        }
+        if(timeInForce != TimeInForce::GTC && timeInForce != TimeInForce::IOC)
+        {
+            return false;
+        }
+
+        if(type==OrderType::LIMIT && price<=0)
         {
             return false;
         }

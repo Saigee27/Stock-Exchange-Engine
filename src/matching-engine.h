@@ -73,14 +73,25 @@ class MatchingEngine
             return {OrderStatus::ACCEPTED,order.id};
         }
 
+        
+        bool inserted = false;
+
         if(order.side == Orderside::BUY)
         {
-            book.addBuyOrders(order);
+            inserted = book.addBuyOrders(order);
         }
+
         else if(order.side == Orderside::SELL)
         {
-            book.addSellOrders(order);
+            inserted = book.addSellOrders(order);
         }
+
+        if(!inserted)
+        {
+            return {OrderStatus::REJECTED_INVALID,0};
+        }
+
+
         matchOrders(order.ticker);
 
         if(order.timeInForce == TimeInForce::IOC)

@@ -1,5 +1,6 @@
 #ifndef COMPANY_H
 #define COMPANY_H
+#include "order.h"
 #include <iostream>
 
 class Company
@@ -9,10 +10,10 @@ class Company
     std::string name;
     std::string sector;
 
-    double price;
-    double open;
-    double high;
-    double low;
+    Price price = 0;
+    Price open = 0;
+    Price high = 0;
+    Price low = 0;
     int volume;
 };
 #endif
