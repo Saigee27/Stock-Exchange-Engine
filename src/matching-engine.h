@@ -10,12 +10,14 @@
 #include <iomanip>
 #include <iostream>
 #include <string>
+#include <limits>
 
 
 enum class OrderStatus
     {
         ACCEPTED,
-        REJECTED_INVALID
+        REJECTED_INVALID,
+        REJECTED_ID_EXHAUSTED
     };
 
     struct OrderResult
@@ -32,10 +34,11 @@ class MatchingEngine
     OrderBook& book;
     std::vector<Trade> tradeHistory;
     OrderId nextOrderId = 1;
+    bool orderIdExhausted = false;
 
 
     public:
-    MatchingEngine(OrderBook& book) : book(book) {}
+    MatchingEngine(OrderBook& book, OrderId firstOrderId = 1) : book(book), nextOrderId(firstOrderId) {}
 
     Price getBestBid(const std::string& ticker) const
     {
@@ -65,7 +68,22 @@ class MatchingEngine
             return {OrderStatus::REJECTED_INVALID,0};
         }
 
-        order.id = nextOrderId++;
+        if(orderIdExhausted)
+        {
+            return {OrderStatus::REJECTED_ID_EXHAUSTED,0};
+        }
+
+        order.id = nextOrderId;
+
+        if(nextOrderId == std::numeric_limits<OrderId>::max())
+        {
+            orderIdExhausted = true;
+        }
+
+        else 
+        {
+            nextOrderId++;
+        }
 
         if(order.type == OrderType::MARKET)
         {

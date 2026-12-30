@@ -11,6 +11,7 @@
 #include <map>
 #include <list>
 #include <iterator>
+#include <limits>
 
 
 
@@ -27,7 +28,8 @@ class OrderBook
     {
         BuySide BuyOrders;
         SellSide SellOrders;
-        int nextSequence = 1;
+        std::uint64_t nextSequence = 1;
+        bool sequenceExhausted = false;
     };
 
     struct OrderLocation
@@ -51,7 +53,75 @@ class OrderBook
 
     bool isConsistent() const
     {
-        
+        for (const auto& entry : books)
+        {
+            const std::string& ticker = entry.first;
+            const TickerBook& currentbook = entry.second;
+
+            for(const auto& level : currentbook.BuyOrders)
+            {
+                Price price = level.first;
+
+                for(auto orderIt = level.second.begin(); orderIt!=level.second.end(); orderIt++)
+                {
+                    OrderId id = orderIt->id;
+                    auto indexIt = orderIndex.find(id);
+                    
+                    if(indexIt == orderIndex.end())
+                    {
+                        return false;
+                        
+                    }
+                    const OrderLocation& location = indexIt->second;
+                    
+                    if(location.ticker != ticker ||
+                        location.price != price ||
+                        location.side != Orderside::BUY ||
+                        location.position != orderIt)
+                        {
+                            return false;
+                        }
+
+                    
+                }
+            }
+        }
+
+
+        for(const auto& entry : books)
+        {
+            const std::string& ticker = entry.first;
+            const TickerBook& currentbook = entry.second;
+            for(const auto& level : currentbook.SellOrders)
+            {
+                Price price = level.first;
+
+                for(auto orderIt=level.second.begin(); orderIt!=level.second.end(); orderIt++)
+                {
+                    OrderId id = orderIt->id;
+                    auto indexIt = orderIndex.find(id);
+
+                    if(indexIt == orderIndex.end())
+                    {
+                        return false;
+                    }
+
+                    const OrderLocation& location = indexIt->second;
+
+                    if(location.ticker != ticker ||
+                        location.price != price ||
+                        location.side != Orderside::SELL ||
+                        location.position != orderIt)
+                        {
+                            return false;
+                        }
+                }
+            }
+        }
+
+        std::size_t totalOrders = static_cast<std::size_t>(totalBidCount()) + static_cast<std::size_t>(totalAskCount());
+
+        return totalOrders == orderIndex.size();
     }
     
     bool addBuyOrders(Order order)
@@ -61,7 +131,25 @@ class OrderBook
             return false;
         }
         TickerBook& currentbook = books[order.ticker];
+
+        if(currentbook.sequenceExhausted)
+        {
+            return false;
+        }
+
         order.sequence = currentbook.nextSequence++;
+
+        if(currentbook.nextSequence == std::numeric_limits<std::uint64_t>::max())
+        {
+            currentbook.sequenceExhausted = true;
+        }
+
+        else
+        {
+            currentbook.nextSequence++;
+        }
+
+
         order.timestamp = std::chrono::system_clock::now();
 
         auto& level = currentbook.BuyOrders[order.price];
@@ -87,7 +175,23 @@ class OrderBook
         }
 
         TickerBook& currentbook = books[order.ticker];
+
+        if(currentbook.sequenceExhausted)
+        {
+            return false;
+        }
+
         order.sequence = currentbook.nextSequence++;
+
+        if(currentbook.nextSequence == std::numeric_limits<std::uint64_t>::max())
+        {
+            currentbook.sequenceExhausted = true;
+        }
+        else 
+        {
+            currentbook.nextSequence++;
+        }
+
         order.timestamp = std::chrono::system_clock::now();
 
         auto& level = currentbook.SellOrders[order.price];

@@ -2,6 +2,7 @@
 #define ORDER_H
 #include <iostream>
 #include <chrono>
+#include <cstdint>
 using OrderId = unsigned long long; 
 using Price = long long; 
 
@@ -30,7 +31,7 @@ class Order
     Orderside side;
     Price price = 0;
     int quantity = 0;
-    int sequence = 0;
+    std::uint64_t sequence = 0;
     std::chrono::system_clock::time_point timestamp;
     TimeInForce timeInForce = TimeInForce::GTC;
     bool isValid() const

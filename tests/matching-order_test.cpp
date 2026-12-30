@@ -6,6 +6,7 @@
 #include <iostream>
 #include <string>
 #include <cassert>
+#include <limits>
 
 using namespace std;
 
@@ -845,6 +846,27 @@ int main()
         "OrderBook remains consistent after partial IOC execution"
     );
 }
+
+
+    {
+    OrderBook book;
+    MatchingEngine engine(book, std::numeric_limits<OrderId>::max());
+
+    Order first = makeOrder("TATA", Orderside::BUY, 100, 5);
+    OrderResult firstResult = engine.processOrder(first);
+
+    Order second = makeOrder("TATA", Orderside::BUY, 99, 5);
+    OrderResult secondResult = engine.processOrder(second);
+
+    check(
+        firstResult.status == OrderStatus::ACCEPTED &&
+        firstResult.orderId == std::numeric_limits<OrderId>::max() &&
+        secondResult.status == OrderStatus::REJECTED_ID_EXHAUSTED &&
+        secondResult.orderId == 0,
+        "Order ID exhaustion does not wrap or reuse IDs"
+    );
+}
+
 
     // TEST SUMMARY
     std::cout << "\n========== TEST SUMMARY ==========\n";
