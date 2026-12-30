@@ -868,6 +868,34 @@ int main()
 }
 
 
+    {
+    OrderBook book(std::numeric_limits<std::uint64_t>::max() - 1);
+
+    Order first = makeOrder("TATA", Orderside::BUY, 100, 5);
+    first.id = 1;
+
+    Order second = makeOrder("TATA", Orderside::SELL, 105, 5);
+    second.id = 2;
+
+    Order third = makeOrder("TATA", Orderside::BUY, 99, 5);
+    third.id = 3;
+
+    bool firstInserted = book.addBuyOrders(first);
+    bool secondInserted = book.addSellOrders(second);
+    bool thirdInserted = book.addBuyOrders(third);
+
+    check(
+        firstInserted &&
+        secondInserted &&
+        !thirdInserted &&
+        book.bidcount("TATA") == 1 &&
+        book.askcount("TATA") == 1 &&
+        book.isConsistent(),
+        "Sequence exhaustion prevents wraparound across BUY and SELL"
+    );
+}
+
+
     // TEST SUMMARY
     std::cout << "\n========== TEST SUMMARY ==========\n";
     std::cout << "Passed: " << passed << '\n';

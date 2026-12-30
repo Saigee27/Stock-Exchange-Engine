@@ -43,8 +43,11 @@ class OrderBook
     std::unordered_map<std::string, TickerBook> books;
     std::unordered_map<OrderId, OrderLocation> orderIndex;
 
+    std::uint64_t initialSequence = 1;
+
     public:
 
+    OrderBook(std::uint64_t firstSequence = 1) : initialSequence(firstSequence) {}
 
     bool containsOrder(OrderId id) const
     {
@@ -130,14 +133,20 @@ class OrderBook
         {
             return false;
         }
-        TickerBook& currentbook = books[order.ticker];
+
+        auto result = books.emplace(
+            order.ticker,
+            TickerBook{BuySide{}, SellSide{}, initialSequence, false}
+        );
+
+        TickerBook& currentbook = result.first->second;
 
         if(currentbook.sequenceExhausted)
         {
             return false;
         }
 
-        order.sequence = currentbook.nextSequence++;
+        order.sequence = currentbook.nextSequence;
 
         if(currentbook.nextSequence == std::numeric_limits<std::uint64_t>::max())
         {
@@ -181,7 +190,7 @@ class OrderBook
             return false;
         }
 
-        order.sequence = currentbook.nextSequence++;
+        order.sequence = currentbook.nextSequence;
 
         if(currentbook.nextSequence == std::numeric_limits<std::uint64_t>::max())
         {
