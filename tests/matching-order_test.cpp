@@ -896,6 +896,131 @@ int main()
 }
 
 
+    {
+    OrderBook book;
+    MatchingEngine engine(book);
+
+    Order order = makeOrder("TATA", Orderside::BUY, 100, 0);
+
+    OrderResult result = engine.processOrder(order);
+
+    check(
+        result.status == OrderStatus::REJECTED_INVALID &&
+        book.bidcount("TATA") == 0,
+        "Reject zero quantity"
+    );
+}
+
+
+{
+    OrderBook book;
+    MatchingEngine engine(book);
+
+    int maxQuantity = std::numeric_limits<int>::max();
+
+    OrderResult sell = engine.processOrder(
+        makeOrder("TATA", Orderside::SELL, 100, maxQuantity)
+    );
+
+    OrderResult buy = engine.processOrder(
+        makeOrder("TATA", Orderside::BUY, 100, maxQuantity)
+    );
+
+    check(
+        sell.status == OrderStatus::ACCEPTED &&
+        buy.status == OrderStatus::ACCEPTED &&
+        engine.trades().size() == 1 &&
+        engine.trades()[0].quantity == maxQuantity &&
+        book.isConsistent() &&
+        book.totalBidCount() == 0 &&
+        book.totalAskCount() == 0,
+        "Maximum integer quantity matches safely"
+    );
+}
+
+
+{
+    OrderBook book;
+    MatchingEngine engine(book);
+
+    Order order = makeOrder("TATA", Orderside::BUY, 100, 0);
+    order.price = 0;
+
+    OrderResult result = engine.processOrder(order);
+
+    check(
+        result.status == OrderStatus::REJECTED_INVALID &&
+        book.bidcount("TATA") == 0,
+        "Reject zero LIMIT price"
+    );
+}
+
+
+
+
+
+{
+    OrderBook book;
+    MatchingEngine engine(book);
+
+    Order order = makeOrder("TATA", Orderside::BUY, 100, 5);
+    order.price = -1;
+
+    OrderResult result = engine.processOrder(order);
+
+    check(
+        result.status == OrderStatus::REJECTED_INVALID &&
+        book.bidcount("TATA") == 0,
+        "Reject negative LIMIT price"
+    );
+}
+
+
+{
+    OrderBook book;
+    MatchingEngine engine(book);
+
+    Order order = makeOrder("TATA", Orderside::BUY, 100, 5);
+    order.price = std::numeric_limits<Price>::max();
+
+    OrderResult result = engine.processOrder(order);
+
+    check(
+        result.status == OrderStatus::ACCEPTED &&
+        book.bidcount("TATA") == 1 &&
+        book.getBestBid("TATA") == std::numeric_limits<Price>::max() &&
+        book.isConsistent(),
+        "Accept maximum representable LIMIT price"
+    );
+}
+
+
+{
+    OrderBook book;
+    MatchingEngine engine(book);
+
+    Price maxPrice = std::numeric_limits<Price>::max();
+
+    Order sell = makeOrder("TATA", Orderside::SELL, 100, 5);
+    sell.price = maxPrice;
+
+    Order buy = makeOrder("TATA", Orderside::BUY, 100, 5);
+    buy.price = maxPrice;
+
+    OrderResult sellResult = engine.processOrder(sell);
+    OrderResult buyResult = engine.processOrder(buy);
+
+    check(
+        sellResult.status == OrderStatus::ACCEPTED &&
+        buyResult.status == OrderStatus::ACCEPTED &&
+        engine.trades().size() == 1 &&
+        engine.trades()[0].price == maxPrice &&
+        engine.trades()[0].quantity == 5 &&
+        book.isConsistent(),
+        "Maximum representable price matches safely"
+    );
+}
+
     // TEST SUMMARY
     std::cout << "\n========== TEST SUMMARY ==========\n";
     std::cout << "Passed: " << passed << '\n';
