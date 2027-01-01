@@ -12,6 +12,9 @@
 #include <list>
 #include <iterator>
 #include <limits>
+#include <cstddef>
+
+
 
 
 
@@ -122,7 +125,7 @@ class OrderBook
             }
         }
 
-        std::size_t totalOrders = static_cast<std::size_t>(totalBidCount()) + static_cast<std::size_t>(totalAskCount());
+        std::size_t totalOrders = totalBidCount() + totalAskCount();
 
         return totalOrders == orderIndex.size();
     }
@@ -183,7 +186,12 @@ class OrderBook
             return false;
         }
 
-        TickerBook& currentbook = books[order.ticker];
+        auto result = books.emplace(
+            order.ticker,
+            TickerBook{BuySide{}, SellSide{}, initialSequence, false}
+        );
+
+        TickerBook& currentbook = result.first->second;
 
         if(currentbook.sequenceExhausted)
         {
@@ -265,70 +273,71 @@ class OrderBook
         return bestAsk - bestBid;
     }
 
-    int bidcount(const std::string& ticker) const
+    std::size_t bidcount(const std::string& ticker) const
     {
         auto it = books.find(ticker);
 
-        if(it==books.end())
+        if(it == books.end())
         {
             return 0;
         }
 
-        int count = 0;
+        std::size_t count = 0;
 
         for(const auto& level : it->second.BuyOrders)
         {
-            count += static_cast<int>(level.second.size());
+            count += level.second.size();
         }
 
         return count;
     }
 
-    int askcount(const std::string& ticker) const
+    std::size_t askcount(const std::string& ticker) const
     {
         auto it = books.find(ticker);
 
-        if(it==books.end())
+        if(it == books.end())
         {
             return 0;
         }
 
-        int count = 0;
+        std::size_t count = 0;
 
         for(const auto& level : it->second.SellOrders)
         {
-            count += static_cast<int>(level.second.size());
+            count += level.second.size();
         }
 
         return count;
     }
 
-    int totalBidCount() const
+    std::size_t totalBidCount() const
     {
-        int count = 0;
+        std::size_t count = 0;
 
         for(const auto& entry : books)
         {
             for(const auto& level : entry.second.BuyOrders)
             {
-                count+=static_cast<int>(level.second.size());
+                count += level.second.size();
             }
         }
 
         return count;
     }
 
-    int totalAskCount() const
+    std::size_t totalAskCount() const
     {
-        int count = 0;
+        std::size_t count = 0;
 
         for(const auto& entry : books)
         {
             for(const auto& level : entry.second.SellOrders)
             {
-                count+=static_cast<int>(level.second.size());
+                count += level.second.size();
             }
         }
+
         return count;
     }
 
